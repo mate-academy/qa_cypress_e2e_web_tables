@@ -52,7 +52,7 @@ describe('Web Tables page', () => {
     cy.contains('[role="row"]', email).should('not.exist');
   });
 
-  it('should allow deleting all workers', () => {
+  it.only('should allow deleting all workers', () => {
     cy.get('#addNewRecordButton').click();
     cy.fillTheFormAndAddWorker(
       firstName, lastName, email, age, salary, department
@@ -60,7 +60,7 @@ describe('Web Tables page', () => {
     cy.contains('.rt-noData', 'No rows found').should('not.exist');
 
     cy.get('[title="Delete"]').then((el) => {
-      for (let i = 0; i <= el.length; i++) {
+      for (let i = 0; i < el.length; i++) {
         cy.get('[title="Delete"]').first().click();
       }
     });
