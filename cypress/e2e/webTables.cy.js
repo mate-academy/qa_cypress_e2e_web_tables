@@ -1,5 +1,7 @@
 /// <reference types="cypress" />
 
+Cypress.on('uncaught:exception', () => false);
+
 const S = {
   rows: '.rt-tr-group',
   cell: '.rt-td',
@@ -16,12 +18,41 @@ const S = {
   pageSize: 'select[aria-label="rows per page"]',
   pageInput: 'input[aria-label="jump to page"]',
   next: 'button[aria-label="Next Page"]',
-  prev: 'button[aria-label="Previous Page"]'
+  prev: 'button[aria-label="Previous Page"]',
+  pageInfo: 'span.-pageInfo'
 };
 
 const fill = (selector, value) => {
   cy.get(selector).clear();
   cy.get(selector).type(value);
+};
+
+const countNonEmptyRows = ($rows) =>
+  Cypress.$($rows).filter((_, r) => r.innerText.trim().length > 0).length;
+
+const deleteAllVisible = () => {
+  cy.get('span[title="Delete"]').then(($btns) => {
+    if ($btns.length === 0) return;
+    cy.wrap($btns[0]).click();
+    deleteAllVisible();
+  });
+};
+
+const assertDisabledOrNotPresent = (selector) => {
+  cy.get('body').then(($b) => {
+    const $el = $b.find(selector);
+    if ($el.length === 0) {
+      expect($el.length, `${selector} not present`).to.equal(0);
+    } else {
+      const isDisabled =
+        $el.is(':disabled') ||
+        $el.prop('disabled') === true ||
+        $el.attr('disabled') !== undefined ||
+        $el.attr('aria-disabled') === 'true' ||
+        $el.hasClass('disabled');
+      expect(isDisabled, `${selector} should be disabled`).to.equal(true);
+    }
+  });
 };
 
 const addWorkerQuick = (data) => {
@@ -39,17 +70,17 @@ const addWorkerQuick = (data) => {
   cy.get(S.modal).should('not.exist');
 };
 
-describe('Web Tables (wersja prosta)', () => {
+describe('Web Tables (wersja prosta, zgodna z checklistą)', () => {
   beforeEach(() => {
     cy.visit('https://demoqa.com/webtables');
     cy.get(S.rows).should('exist');
   });
 
-  it('Ustawianie liczby wierszy i podstawowa paginacja', () => {
+  it('Pagination: skok inputem + stany krawędzi (Prev/Next)', () => {
     cy.get(S.pageSize).select('5');
 
     const base = Date.now();
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       addWorkerQuick({
         firstName: `Jan${i}`,
         lastName: `Test${i}`,
@@ -61,24 +92,55 @@ describe('Web Tables (wersja prosta)', () => {
     }
 
     cy.get(S.pageInput).should('have.value', '1');
+    assertDisabledOrNotPresent(S.prev);
 
-    cy.get(S.next).click();
-    cy.get(S.pageInput).should('have.value', '2');
+    cy.get(S.pageInput).clear();
+    cy.get(S.pageInput).type('999{enter}');
 
-    cy.get(S.prev).click();
+    assertDisabledOrNotPresent(S.next);
+
+    cy.get(S.pageInput).clear();
+    cy.get(S.pageInput).type('1{enter}');
     cy.get(S.pageInput).should('have.value', '1');
+    assertDisabledOrNotPresent(S.prev);
   });
 
-  it('Dodanie nowego pracownika i wyszukiwanie', () => {
-    const tag = Date.now();
-    const email = `nowy.${tag}@ex.com`;
+  it('Rows count selection', () => {
+    const base = Date.now();
+    for (let i = 0; i < 25; i++) {
+      addWorkerQuick({
+        firstName: `A${i}`,
+        lastName: `B${i}`,
+        email: `a${i}.${base}@ex.com`,
+        age: '20',
+        salary: '1000',
+        department: 'HR'
+      });
+    }
+
+    cy.get(S.pageSize)
+      .find('option')
+      .then(($opts) => {
+        const values = Cypress.$.map(
+          $opts, (o) => Number(o.value)).filter(Boolean);
+        values.forEach((v) => {
+          cy.get(S.pageSize).select(String(v));
+          cy.get(S.rows).then(($rows) => {
+            expect(countNonEmptyRows($rows)).to.be.at.most(v);
+          });
+        });
+      });
+  });
+
+  it('Add a new worker + Search', () => {
+    const email = `new.${Date.now()}@ex.com`;
 
     addWorkerQuick({
       firstName: 'Ala',
       lastName: 'Nowa',
       email,
       age: '25',
-      salary: '2000',
+      salary: '2500',
       department: 'QA'
     });
 
@@ -86,16 +148,19 @@ describe('Web Tables (wersja prosta)', () => {
     cy.get(S.search).type(email);
 
     cy.contains(S.cell, email)
+      .should('have.length', 1)
       .parents(S.rows)
       .within(() => {
         cy.contains('Ala').should('exist');
         cy.contains('Nowa').should('exist');
+        cy.contains('25').should('exist');
+        cy.contains('2500').should('exist');
+        cy.contains('QA').should('exist');
       });
   });
 
-  it('Edycja istniejącego pracownika i walidacja danych w wierszu', () => {
-    const tag = Date.now();
-    const email = `edycja.${tag}@ex.com`;
+  it('Find a worker and edit it + Validate row data after editing', () => {
+    const email = `edit.${Date.now()}@ex.com`;
 
     addWorkerQuick({
       firstName: 'Piotr',
@@ -109,7 +174,12 @@ describe('Web Tables (wersja prosta)', () => {
     cy.get(S.search).clear();
     cy.get(S.search).type(email);
 
-    cy.get('span[title="Edit"]').first().click();
+    cy.contains(S.cell, email)
+      .parents(S.rows)
+      .within(() => {
+        cy.get('span[title="Edit"]').click();
+      });
+
     cy.get(S.modal).should('be.visible');
 
     fill(S.firstName, 'Piter');
@@ -134,9 +204,8 @@ describe('Web Tables (wersja prosta)', () => {
       });
   });
 
-  it('Usunięcie jednego pracownika', () => {
-    const tag = Date.now();
-    const email = `del.${tag}@ex.com`;
+  it('Delete a worker', () => {
+    const email = `del.${Date.now()}@ex.com`;
 
     addWorkerQuick({
       firstName: 'Kasia',
@@ -159,12 +228,35 @@ describe('Web Tables (wersja prosta)', () => {
     cy.contains(S.cell, email).should('not.exist');
   });
 
-  it('Wyszukiwanie po różnych kolumnach (skrótowo)', () => {
-    const tag = Date.now();
+  it('Delete all workers + verify empty state', () => {
+    const base = Date.now();
+    for (let i = 0; i < 6; i++) {
+      addWorkerQuick({
+        firstName: `Z${i}`,
+        lastName: `K${i}`,
+        email: `z${i}.${base}@ex.com`,
+        age: '33',
+        salary: '7777',
+        department: 'Support'
+      });
+    }
+
+    cy.get(S.pageSize).select('100');
+
+    deleteAllVisible();
+
+    cy.get('span[title="Delete"]').should('have.length', 0);
+    cy.get(S.rows).then(($rows) => {
+      expect(countNonEmptyRows($rows)).to.eq(0);
+    });
+  });
+
+  it('Check the search by all column values', () => {
+    const uniq = Date.now();
     const data = {
       firstName: 'Zenon',
       lastName: 'Kowal',
-      email: `zen.${tag}@ex.com`,
+      email: `zen.${uniq}@ex.com`,
       age: '33',
       salary: '7777',
       department: 'Support'
