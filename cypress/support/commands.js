@@ -1,3 +1,4 @@
+/* eslint-disable cypress/unsafe-to-chain-command */
 // ***********************************************
 // This example commands.js shows you how to
 // create various custom commands and overwrite
@@ -79,13 +80,25 @@ Cypress.Commands.add('assertNewUser',
       .should('be.visible');
   });
 
-Cypress.Commands.add('assertResultOfSearchedWorker', (value) => {
-  // eslint-disable-next-line cypress/unsafe-to-chain-command
+Cypress.Commands.add('assertResultOfSearchedWorker', (searchString) => {
   cy.get('#searchBox')
     .clear()
-    .type(value);
-  cy.get('.rt-tbody > :nth-child(1) > .rt-tr > :nth-child(1)')
-    .should('contain', value);
+    .type(searchString);
+  cy.get('.rt-tbody')
+    .should('be.visible')
+    .within(() => {
+      cy.get('.rt-tr-group:contains("' + searchString + '")')
+        .as('foundRows')
+        .should('have.length.at.least', 1)
+        .first()
+        .find('.rt-td')
+        .contains(searchString)
+        .should('be.visible');
+    });
+
+  cy.get('.rt-tbody')
+    .find('.rt-noData')
+    .should('not.exist');
 });
 
 Cypress.Commands.add('selectAmountOfRows', (option) => {

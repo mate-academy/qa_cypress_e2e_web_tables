@@ -14,7 +14,7 @@ const {
 
 } = generateWorker();
 
-const worker = {
+export const worker = {
   firstName,
   lastName,
   email,
@@ -23,8 +23,6 @@ const worker = {
   department
 
 };
-
-const allWorkers = [];
 
 describe('Web Tables page', () => {
   beforeEach(() => {
@@ -43,6 +41,7 @@ describe('Web Tables page', () => {
   });
 
   it('should delete selected worker', () => {
+    const allWorkers = [];
     // eslint-disable-next-line cypress/unsafe-to-chain-command
     cy.get('.rt-tbody .rt-tr-group')
       .each(($rowGroup, index) => {
@@ -75,15 +74,16 @@ describe('Web Tables page', () => {
   });
 
   it('should delete all workers', () => {
+    const allWorkers = [];
     cy.countWorkers(allWorkers)
       .then(() => {
-        allWorkers.forEach((_, index) => {
-          cy.get(`#delete-record-${String(index + 1)}`)
+        allWorkers.forEach(() => {
+          cy.get(`[title="Delete"]`)
+            .first()
             .click();
         });
 
         cy.get('.rt-td')
-          // eslint-disable-next-line max-len
           .should('contain', '');
       });
   });
@@ -129,6 +129,7 @@ describe('Web Tables page', () => {
   });
 
   it('should find workers for all column values', () => {
+    const allWorkers = [];
     cy.countWorkers(allWorkers)
       .then(() => {
         const lastWorker = allWorkers[allWorkers.length - 1];
@@ -153,7 +154,7 @@ describe('Web Tables page', () => {
     });
   });
 
-  it.only('should have worked pagination', () => {
+  it('should have worked pagination', () => {
     [1, 2, 3].forEach(() => {
       cy.clickElement('#addNewRecordButton');
       cy.typeInputByPlaceholder(firstName, 'First Name');

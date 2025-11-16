@@ -15,7 +15,7 @@ declare namespace Cypress {
     typeInputByPlaceholder(text: string, placeholder: string): Chainable<any>
     assertNewUser(Worker: Worker): Chainable<any>
     clickSubmitButton(): Chainable<any>
-    assertResultOfSearchedWorker(value: string): Chainable<any>
+    assertResultOfSearchedWorker(searchString: string): Chainable<any>
     selectAmountOfRows(option: string): Chainable<any>
     assertAmountOfRows(option: string): Chainable<any>
     rowsSelectionInput(): Chainable<any>
