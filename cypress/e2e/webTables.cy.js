@@ -14,21 +14,20 @@ const {
 
 } = generateWorker();
 
-export const worker = {
-  firstName,
-  lastName,
-  email,
-  age,
-  salary,
-  department
-
-};
-
 describe('Web Tables page', () => {
   beforeEach(() => {
     cy.visit('/');
   });
   it('should add a new worker', () => {
+    const worker = {
+      firstName,
+      lastName,
+      email,
+      age,
+      salary,
+      department
+
+    };
     cy.clickElement('#addNewRecordButton');
     cy.typeInputByPlaceholder(firstName, 'First Name');
     cy.typeInputByPlaceholder(lastName, 'Last Name');
@@ -65,8 +64,8 @@ describe('Web Tables page', () => {
       .then(() => {
         const randomIndex = Math.floor(Math.random() * allWorkers.length);
         const randomWorker = allWorkers[randomIndex];
-        cy.log('Utworzona lista pracowników:', allWorkers[0]);
-        cy.get(`#delete-record-${String(randomIndex + 1)}`)
+        cy.contains('.rt-tr-group', randomWorker.firstName)
+          .find('[title="Delete"]')
           .click();
         cy.contains(
           '.rt-td', randomWorker.firstName).should('not.exist');
@@ -83,11 +82,21 @@ describe('Web Tables page', () => {
             .click();
         });
 
-        cy.get('.rt-td')
-          .should('contain', '');
+        cy.get('.rt-noData')
+          .should('be.visible')
+          .and('contain', 'No rows found');
       });
   });
   it('should find worked in search field and edit it', () => {
+    const worker = {
+      firstName,
+      lastName,
+      email,
+      age,
+      salary,
+      department
+
+    };
     cy.get('#searchBox')
       .type('Cierra');
     cy.get('#edit-record-1')
